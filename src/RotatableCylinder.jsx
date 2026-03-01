@@ -16,7 +16,7 @@ const defaultMeshRaycast = THREE.Mesh.prototype.raycast
  * Structures are made up of nodes.
  */
 export const RotatableCylinder = forwardRef(function RotatableCylinder(
-  { position = [0, 0, 0], rotation: rotationProp = [0, 0, 0], selected, onSelect, onSelectedRef },
+  { position = [0, 0, 0], rotation: rotationProp = [0, 0, 0], selected, onSelect, onSelectedRef, theme },
   ref
 ) {
   const groupRef = useRef(null)
@@ -41,6 +41,11 @@ export const RotatableCylinder = forwardRef(function RotatableCylinder(
   // When selected, don't raycast the cylinder so arc rings can receive pointer events
   const meshRaycast = selected ? () => {} : undefined
 
+  const isNeon = theme?.neon === true
+  const color = selected
+    ? (theme?.cylinderColorSelected ?? '#60a5fa')
+    : (theme?.cylinderColor ?? '#3b82f6')
+
   return (
     <group ref={groupRef} position={position} rotation={rotationProp}>
       <mesh
@@ -55,9 +60,11 @@ export const RotatableCylinder = forwardRef(function RotatableCylinder(
       >
         <cylinderGeometry args={[CYLINDER_RADIUS, CYLINDER_RADIUS, CYLINDER_HEIGHT, 32]} />
         <meshStandardMaterial
-          color={selected ? '#60a5fa' : '#3b82f6'}
-          metalness={0.3}
-          roughness={0.4}
+          color={color}
+          metalness={isNeon ? 0.1 : 0.3}
+          roughness={isNeon ? 0.2 : 0.4}
+          emissive={isNeon ? color : '#000000'}
+          emissiveIntensity={isNeon ? 0.5 : 0}
           side={THREE.DoubleSide}
         />
       </mesh>

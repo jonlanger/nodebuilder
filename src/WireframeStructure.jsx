@@ -8,7 +8,7 @@ import { NODE_SEGMENT_LENGTH } from './RotatableCylinder'
  * Scaled so each edge matches the node segment length (same size as one node).
  * Nothing is rendered when shapeId is null or 'cylinders'.
  */
-export function WireframeStructure({ shapeId }) {
+export function WireframeStructure({ shapeId, color = '#60a5fa' }) {
   const { lineGeometry, scale } = useMemo(() => {
     const base = getGeometryForShape(shapeId)
     if (!base) return { lineGeometry: null, scale: 1 }
@@ -38,7 +38,7 @@ export function WireframeStructure({ shapeId }) {
   return (
     <group scale={scale}>
       <lineSegments geometry={lineGeometry}>
-        <lineBasicMaterial color="#60a5fa" linewidth={1} />
+        <lineBasicMaterial color={color} linewidth={1} />
       </lineSegments>
     </group>
   )

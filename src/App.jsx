@@ -1,8 +1,9 @@
-import { Suspense, useState, useCallback, useRef, useEffect } from 'react'
+import { Suspense, useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import { flushSync } from 'react-dom'
 import { Canvas, useThree, useFrame } from '@react-three/fiber'
 import { Stars, TransformControls, OrbitControls } from '@react-three/drei'
-import { PanelRightOpen, ChevronRight, Undo2, Redo2, X } from 'lucide-react'
+import { PanelRightOpen, ChevronRight, Undo2, Redo2, X, Menu, Share2, Palette } from 'lucide-react'
+import { InstructionsPage } from './InstructionsPage'
 import * as THREE from 'three'
 import { RotatableCylinder } from './RotatableCylinder'
 import { AxisRingControls } from './AxisRingControls'
@@ -15,6 +16,92 @@ const DEFAULT_ROTATION_LIMITS = {
   min: [-180, -180, -180],
   max: [180, 180, 180],
 }
+
+/** Starfield for light backgrounds: same distribution as Stars but dark/muted dots so they're visible. */
+function StarsLightBackground({ radius = 80, depth = 60, count = 6000, factor = 4, saturation = 0.1 }) {
+  const { positions, colors } = useMemo(() => {
+    const positions = []
+    const colors = []
+    const color = new THREE.Color()
+    let r = radius + depth
+    const increment = depth / count
+    for (let i = 0; i < count; i++) {
+      r -= increment * Math.random()
+      const phi = Math.acos(1 - Math.random() * 2)
+      const theta = Math.random() * 2 * Math.PI
+      const x = r * Math.sin(phi) * Math.cos(theta)
+      const y = r * Math.sin(phi) * Math.sin(theta)
+      const z = r * Math.cos(phi)
+      positions.push(x, y, z)
+      color.setHSL(i / count, saturation, 0.28)
+      colors.push(color.r, color.g, color.b)
+    }
+    return {
+      positions: new Float32Array(positions),
+      colors: new Float32Array(colors),
+    }
+  }, [radius, depth, count, saturation])
+  return (
+    <points>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+        <bufferAttribute attach="attributes-color" args={[colors, 3]} />
+      </bufferGeometry>
+      <pointsMaterial
+        size={0.5}
+        vertexColors
+        sizeAttenuation
+        transparent
+        opacity={0.9}
+        depthWrite={false}
+      />
+    </points>
+  )
+}
+
+const THEMES = [
+  {
+    id: 'dark',
+    name: 'Dark',
+    background: '#000011',
+    starsSaturation: 0.1,
+    cylinderColor: '#3b82f6',
+    cylinderColorSelected: '#60a5fa',
+    wireframeColor: '#60a5fa',
+    blendColor: '#3b82f6',
+  },
+  {
+    id: 'light',
+    name: 'Light',
+    background: '#e8ecf0',
+    starsSaturation: 0.05,
+    cylinderColor: '#2563eb',
+    cylinderColorSelected: '#3b82f6',
+    wireframeColor: '#1d4ed8',
+    blendColor: '#2563eb',
+  },
+  {
+    id: 'lightPastels',
+    name: 'Pastels',
+    background: '#f5f0f8',
+    starsSaturation: 0.08,
+    cylinderColor: '#a78bfa',
+    cylinderColorSelected: '#c4b5fd',
+    wireframeColor: '#8b5cf6',
+    blendColor: '#a78bfa',
+  },
+  {
+    id: 'neon',
+    name: 'Neon',
+    background: '#0a0612',
+    starsSaturation: 0.35,
+    cylinderColor: '#00f5ff',
+    cylinderColorSelected: '#7df9ff',
+    wireframeColor: '#00f5ff',
+    blendColor: '#bf5fff',
+    neon: true,
+  },
+]
 
 /** Triangle indicator at viewport edge pointing toward an off-screen node. Syncs from ref every frame so it updates smoothly. */
 function OffScreenIndicators({ dataRef }) {
@@ -92,6 +179,7 @@ function Scene({
   onTransformEditStart,
   onTransformEditEnd,
   offScreenIndicatorsRef,
+  theme,
 }) {
   const { camera, gl, raycaster, scene, get, size } = useThree()
   const pointer = useRef(new THREE.Vector2())
@@ -225,24 +313,60 @@ function Scene({
     })
   }, [selectedIndex, selectedObject, selectedShapeId, setCylinderTransforms])
 
+  const isNeon = theme?.neon === true
+  const isLightTheme = theme?.id === 'light' || theme?.id === 'lightPastels'
+  const bg = theme?.background ?? '#000011'
+  const starSat = theme?.starsSaturation ?? 0.1
+  const wireColor = theme?.wireframeColor ?? '#60a5fa'
+  const blendColor = theme?.blendColor ?? '#3b82f6'
+
   return (
     <>
-      <color attach="background" args={['#000011']} />
-      <Stars
-        radius={80}
-        depth={60}
-        count={6000}
-        factor={4}
-        saturation={0.1}
-        fade
-        speed={0.4}
-      />
-      <ambientLight intensity={0.4} />
-      <directionalLight position={[5, 8, 5]} intensity={1.2} castShadow />
-      <directionalLight position={[-3, 4, -3]} intensity={0.5} />
-      <pointLight position={[0, 2, 2]} intensity={0.3} color="#4488ff" />
+      <color attach="background" args={[bg]} />
+      {isLightTheme ? (
+        <StarsLightBackground
+          radius={80}
+          depth={60}
+          count={6000}
+          factor={4}
+          saturation={starSat}
+        />
+      ) : (
+        <Stars
+          radius={80}
+          depth={60}
+          count={6000}
+          factor={4}
+          saturation={starSat}
+          fade
+          speed={0.4}
+        />
+      )}
+      {isNeon ? (
+        <>
+          <ambientLight intensity={0.25} color="#0d0a18" />
+          <directionalLight position={[5, 8, 5]} intensity={0.5} color="#4060ff" castShadow />
+          <pointLight position={[4, 4, 4]} intensity={1.2} color="#00f5ff" distance={20} decay={2} />
+          <pointLight position={[-4, 2, -2]} intensity={0.8} color="#bf5fff" distance={18} decay={2} />
+          <pointLight position={[0, 6, 0]} intensity={0.4} color="#7df9ff" distance={15} decay={2} />
+        </>
+      ) : isLightTheme ? (
+        <>
+          <ambientLight intensity={0.65} />
+          <directionalLight position={[5, 10, 5]} intensity={1.8} castShadow />
+          <directionalLight position={[-4, 6, -2]} intensity={0.6} />
+          <pointLight position={[0, 4, 4]} intensity={0.25} color="#4488ff" />
+        </>
+      ) : (
+        <>
+          <ambientLight intensity={0.4} />
+          <directionalLight position={[5, 8, 5]} intensity={1.2} castShadow />
+          <directionalLight position={[-3, 4, -3]} intensity={0.5} />
+          <pointLight position={[0, 2, 2]} intensity={0.3} color="#4488ff" />
+        </>
+      )}
       {selectedShapeId && selectedShapeId !== SHAPE_ID_CYLINDERS && (
-        <WireframeStructure shapeId={selectedShapeId} />
+        <WireframeStructure shapeId={selectedShapeId} color={wireColor} />
       )}
       {selectedShapeId &&
         selectedShapeId !== SHAPE_ID_CYLINDERS &&
@@ -253,9 +377,11 @@ function Scene({
             <mesh key={`blend-${i}`} position={pos} castShadow receiveShadow>
               <sphereGeometry args={[CYLINDER_RADIUS, 24, 24]} />
               <meshStandardMaterial
-                color="#3b82f6"
-                metalness={0.3}
-                roughness={0.4}
+                color={blendColor}
+                metalness={isNeon ? 0.1 : 0.3}
+                roughness={isNeon ? 0.2 : 0.4}
+                emissive={isNeon ? blendColor : '#000000'}
+                emissiveIntensity={isNeon ? 0.6 : 0}
                 side={THREE.DoubleSide}
               />
             </mesh>
@@ -269,6 +395,7 @@ function Scene({
           selected={i === selectedIndex}
           onSelect={() => setSelectedIndex(i)}
           onSelectedRef={i === selectedIndex ? setSelectedObject : undefined}
+          theme={theme}
         />
       ))}
       <OrbitControls
@@ -369,6 +496,9 @@ export default function App() {
   const [selectedShapeId, setSelectedShapeId] = useState(SHAPE_ID_CYLINDERS)
   const [structureMenuOpen, setStructureMenuOpen] = useState(false)
   const structureMenuRef = useRef(null)
+  const [leftMenuOpen, setLeftMenuOpen] = useState(false)
+  const leftMenuRef = useRef(null)
+  const [activePage, setActivePage] = useState('builder') // 'builder' | 'instructions'
   const [structureCompletions, setStructureCompletions] = useState(loadStructureCompletions)
   const sessionStartRef = useRef(null)
   const lastCompletionRecordedRef = useRef(false)
@@ -378,6 +508,8 @@ export default function App() {
   const undoPastRef = useRef([])
   const redoFutureRef = useRef([])
   const preEditTransformsRef = useRef(null)
+  const [themeIndex, setThemeIndex] = useState(0)
+  const currentTheme = THEMES[themeIndex]
 
   const onTransformEditStart = useCallback(() => {
     preEditTransformsRef.current = JSON.parse(JSON.stringify(cylinderTransforms))
@@ -407,6 +539,16 @@ export default function App() {
     document.addEventListener('pointerdown', onPointerDown)
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [structureMenuOpen])
+
+  useEffect(() => {
+    if (!leftMenuOpen) return
+    const onPointerDown = (e) => {
+      if (leftMenuRef.current?.contains(e.target)) return
+      setLeftMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [leftMenuOpen])
 
   useEffect(() => {
     if (openCompletionMenuId == null) return
@@ -505,8 +647,196 @@ export default function App() {
     setSelectedObject(null)
   }
 
+  const handleShare = async () => {
+    const url = window.location.href
+    const title = 'NodeBuilder'
+    const copyUrlToClipboard = () => {
+      navigator.clipboard?.writeText(url).catch(() => {})
+    }
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, url })
+      } catch (err) {
+        if (err.name !== 'AbortError') copyUrlToClipboard()
+      }
+    } else {
+      copyUrlToClipboard()
+    }
+  }
+
+  const cycleTheme = () => {
+    setThemeIndex((i) => (i + 1) % THEMES.length)
+  }
+
   return (
     <div style={{ position: 'fixed', inset: 0, width: '100%', height: '100%' }}>
+      {/* Top-left ghost button: Menu + nodebuilder — opens left sidebar */}
+      <div ref={leftMenuRef} style={{ position: 'relative', zIndex: 15 }}>
+        <button
+          type="button"
+          className="menu-ghost-btn"
+          onClick={() => setLeftMenuOpen((o) => !o)}
+          aria-label="Open menu"
+          style={{
+            position: 'absolute',
+            left: 16,
+            top: 16,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '10px 14px',
+            background: '#000',
+            border: 'none',
+            borderRadius: 10,
+            color: 'rgba(255,255,255,0.9)',
+            fontSize: 14,
+            fontWeight: 500,
+            cursor: 'pointer',
+            boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
+          }}
+        >
+          <Menu size={20} strokeWidth={2} aria-hidden />
+          <span>nodebuilder</span>
+        </button>
+
+        {leftMenuOpen && (
+          <aside
+            style={{
+              position: 'fixed',
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: 240,
+              zIndex: 20,
+              pointerEvents: 'auto',
+              background: 'rgba(0,0,0,0.95)',
+              boxShadow: '8px 0 32px rgba(0,0,0,0.4)',
+              display: 'flex',
+              flexDirection: 'column',
+              animation: 'left-sidebar-in 0.2s ease',
+            }}
+          >
+            <div
+              style={{
+                padding: '20px 16px 16px',
+                borderBottom: '1px solid rgba(255,255,255,0.1)',
+                color: 'rgba(255,255,255,0.9)',
+                fontSize: 13,
+                fontWeight: 600,
+              }}
+            >
+              Menu
+            </div>
+            <nav style={{ padding: '12px 0', flex: 1 }}>
+              <button
+                type="button"
+                className="left-nav-item"
+                data-active={activePage === 'builder'}
+                onClick={() => { setActivePage('builder'); setLeftMenuOpen(false) }}
+                style={{
+                  width: '100%',
+                  padding: '10px 16px',
+                  fontSize: 13,
+                  background: activePage === 'builder' ? 'rgba(255,255,255,0.12)' : 'transparent',
+                  border: 'none',
+                  borderRight: activePage === 'builder' ? '3px solid rgba(255,255,255,0.8)' : '3px solid transparent',
+                  borderRadius: 0,
+                  color: '#fff',
+                  cursor: 'pointer',
+                  outline: 'none',
+                  textAlign: 'left',
+                  display: 'flex',
+                  alignItems: 'center',
+                }}
+              >
+                Builder
+              </button>
+              <button
+                type="button"
+                className="left-nav-item"
+                data-active={activePage === 'instructions'}
+                onClick={() => { setActivePage('instructions'); setLeftMenuOpen(false) }}
+                style={{
+                  width: '100%',
+                  padding: '10px 16px',
+                  fontSize: 13,
+                  background: activePage === 'instructions' ? 'rgba(255,255,255,0.12)' : 'transparent',
+                  border: 'none',
+                  borderRight: activePage === 'instructions' ? '3px solid rgba(255,255,255,0.8)' : '3px solid transparent',
+                  borderRadius: 0,
+                  color: '#fff',
+                  cursor: 'pointer',
+                  outline: 'none',
+                  textAlign: 'left',
+                  display: 'flex',
+                  alignItems: 'center',
+                }}
+              >
+                Instructions
+              </button>
+            </nav>
+            <div
+              style={{
+                padding: '12px 16px 20px',
+                borderTop: '1px solid rgba(255,255,255,0.1)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <button
+                type="button"
+                onClick={handleShare}
+                aria-label="Share"
+                className="left-nav-item"
+                style={{
+                  flex: 1,
+                  padding: '10px 12px',
+                  fontSize: 12,
+                  background: 'rgba(255,255,255,0.08)',
+                  border: 'none',
+                  borderRadius: 8,
+                  color: 'rgba(255,255,255,0.9)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <Share2 size={16} aria-hidden />
+                Share
+              </button>
+              <button
+                type="button"
+                onClick={cycleTheme}
+                aria-label={`Theme: ${currentTheme.name}. Cycle theme`}
+                title={currentTheme.name}
+                className="left-nav-item"
+                style={{
+                  flex: 1,
+                  padding: '10px 12px',
+                  fontSize: 12,
+                  background: 'rgba(255,255,255,0.08)',
+                  border: 'none',
+                  borderRadius: 8,
+                  color: 'rgba(255,255,255,0.9)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <Palette size={16} aria-hidden />
+                {currentTheme.name}
+              </button>
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {activePage === 'builder' && (
       <aside
         style={{
           position: 'absolute',
@@ -732,7 +1062,11 @@ export default function App() {
           )}
         </div>
       </aside>
+      )}
 
+      {activePage === 'instructions' && <InstructionsPage />}
+
+      {activePage === 'builder' && (
       <div style={{ position: 'absolute', inset: 0 }}>
         <Canvas
           camera={{ position: [6, 3, 6], fov: 50 }}
@@ -757,12 +1091,15 @@ export default function App() {
               onTransformEditStart={onTransformEditStart}
               onTransformEditEnd={onTransformEditEnd}
               offScreenIndicatorsRef={offScreenIndicatorsRef}
+              theme={currentTheme}
             />
           </Suspense>
         </Canvas>
         <OffScreenIndicators dataRef={offScreenIndicatorsRef} />
       </div>
+      )}
 
+      {activePage === 'builder' && (
       <menu
         style={{
           position: 'absolute',
@@ -778,6 +1115,9 @@ export default function App() {
           border: 'none',
           borderRadius: 10,
           listStyle: 'none',
+          zIndex: 15,
+          pointerEvents: 'auto',
+          boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
         }}
       >
         <li>
@@ -898,7 +1238,53 @@ export default function App() {
             <X size={18} aria-hidden />
           </button>
         </li>
+        <li style={{ marginLeft: 8, paddingLeft: 8, borderLeft: '1px solid rgba(255,255,255,0.2)' }}>
+          <button
+            type="button"
+            onClick={handleShare}
+            aria-label="Share"
+            className="menu-ghost-btn"
+            style={{
+              width: 36,
+              height: 36,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: 'transparent',
+              border: 'none',
+              borderRadius: 8,
+              color: 'rgba(255,255,255,0.85)',
+              cursor: 'pointer',
+            }}
+          >
+            <Share2 size={18} aria-hidden />
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
+            onClick={cycleTheme}
+            aria-label={`Theme: ${currentTheme.name}. Cycle theme`}
+            className="menu-ghost-btn"
+            title={currentTheme.name}
+            style={{
+              width: 36,
+              height: 36,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: 'transparent',
+              border: 'none',
+              borderRadius: 8,
+              color: 'rgba(255,255,255,0.85)',
+              cursor: 'pointer',
+            }}
+          >
+            <Palette size={18} aria-hidden />
+          </button>
+        </li>
       </menu>
+      )}
     </div>
   )
 }
