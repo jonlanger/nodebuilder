@@ -1,0 +1,53 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  width: 100%;
+  height: 100%;
+}
+
+.menu-ghost-btn:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+.menu-ghost-btn:active {
+  background: rgba(255, 255, 255, 0.12) !important;
+}
+
+.structure-dropdown-area:hover {
+  background: rgba(0, 0, 0, 0.92);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.structure-menu-button:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+
+.structure-menu-option:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+.structure-menu-option[data-selected="true"]:hover {
+  background: rgba(255, 255, 255, 0.18) !important;
+}
+
+.structure-completion-chevron:hover {
+  color: rgba(255, 255, 255, 0.95) !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+
+@keyframes structure-sidebar-in {
+  from {
+    transform: translateX(100%);
+    opacity: 0.9;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
